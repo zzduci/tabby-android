@@ -1,0 +1,14 @@
+﻿ndk/
+*.zip
+build/
+.npm-cache/
+*.keystore
+build-logs/
+patch_*.py
+bb_arm
+bb_arm64
+icon_options.png
+icon_preview.png
+opt_*.png
+*.log
+release/

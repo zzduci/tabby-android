@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Tabby</title>
+<link rel="stylesheet" href="xterm.css" />
+<style>
+  :root { --accent:#6a5cff; --accent2:#8b7bff; --bg:#1e1e2e; --bar:#181825; --card:#262637; --border:#2f2f45; --muted:#7f849c; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: #cdd6f4; overflow: hidden;
+    font-family: -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .hidden { display: none !important; }
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; }
+
+  #home, #cmds { background: radial-gradient(1000px 500px at 50% -10%, #2b2a55 0%, #1a1830 55%, #12101c 100%); }
+  .hbar { display: flex; align-items: center; height: 54px; padding: 0 14px; flex: 0 0 auto; gap:8px; }
+  .brand { font-size: 22px; font-weight: 800; letter-spacing:.3px; background: linear-gradient(135deg,#7aa2ff,#b18cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .hbar .spacer { flex: 1; }
+  .btn { background: linear-gradient(135deg,var(--accent),var(--accent2)); color:#fff; border:0; border-radius:10px; padding:9px 14px; font-size:14px; font-weight:600; }
+  .btn:active { transform: translateY(1px); }
+  .btn-ghost { background:#2a2a3c; color:#cdd6f4; border:1px solid var(--border); border-radius:10px; padding:9px 14px; font-size:14px; }
+  .iconbtn { background:transparent; color:#cdd6f4; border:0; font-size:22px; width:40px; height:44px; }
+  .list { flex:1 1 auto; overflow-y:auto; padding:6px 14px 20px; }
+  .hostcard { display:flex; align-items:center; gap:12px; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:13px 14px; margin-bottom:10px; }
+  .avatar { width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;background:linear-gradient(135deg,#4f8cff,#7a5cff);flex:0 0 auto; }
+  .hostcard .info { flex:1; min-width:0; }
+  .hostcard .name { font-size:15px; font-weight:600; color:#e6e9f5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hostcard .addr { font-size:12px; color:var(--muted); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .hostcard .ops { display:flex; gap:6px; }
+  .ico2 { width:34px;height:34px;border-radius:9px;background:#2f2f45;color:#cdd6f4;border:0;font-size:15px; }
+  .empty { color:var(--muted); text-align:center; margin-top:40px; font-size:14px; line-height:1.7; }
+  .footerbar { padding:10px 14px calc(10px + env(safe-area-inset-bottom)); flex:0 0 auto; display:flex; gap:10px; }
+  .footerbar button { flex:1; }
+  .settings-item { display:flex; align-items:center; gap:14px; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin:0 14px 10px; }
+  .settings-item > span { width:36px;height:36px;border-radius:10px;background:#2f2f45;display:flex;align-items:center;justify-content:center;color:#cdd6f4;font-size:16px;flex:0 0 auto; }
+  .settings-item .si-t { font-size:15px;color:#e6e9f5;font-weight:600; }
+  .settings-item .si-s { font-size:12px;color:var(--muted);margin-top:2px; }
+  .settings-item:active { background:#2c2c40; }
+
+  #session { background: var(--bg); }
+  .tabsbar { display:flex; align-items:center; background:var(--bar); border-bottom:1px solid var(--border); height:44px; flex:0 0 auto; }
+  #tabs { display:flex; align-items:stretch; height:100%; overflow-x:auto; flex:1; }
+  .tab { display:flex; align-items:center; gap:8px; padding:0 10px; max-width:180px; border-right:1px solid var(--border); color:#a6adc8; font-size:13px; white-space:nowrap; border-bottom:2px solid transparent; }
+  .tab.active { color:#fff; background:var(--bg); border-bottom-color:var(--accent); }
+  .tab .t { overflow:hidden; text-overflow:ellipsis; }
+  .tab .x { opacity:.6; padding:2px 4px; border-radius:4px; }
+  .tab .x:active { background:#33334a; }
+  #terminals { position:relative; flex:1 1 auto; overflow:hidden; }
+  .termwrap { position:absolute; inset:0; padding:4px 6px; display:none; }
+  .termwrap.active { display:block; }
+  #kbbar { display:flex; gap:6px; padding:7px 8px calc(7px + env(safe-area-inset-bottom)); background:#181825; border-top:1px solid var(--border); overflow-x:auto; flex:0 0 auto; }
+  #kbbar button { flex:0 0 auto; min-width:40px; height:34px; padding:0 10px; border-radius:8px; background:#2a2a3c; color:#cdd6f4; border:1px solid var(--border); font-size:13px; }
+  #kbbar button:active { background:#3a3a52; }
+  #kbbar .accent { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #kbbar .cmd { background:#3a2f6a; border-color:#4b3b8f; color:#d8d0ff; }
+  #suggest { display:flex; align-items:center; gap:8px; padding:6px 10px; background:#14141f; border-top:1px solid var(--border);
+    color:#7f879c; font-family:monospace; font-size:13px; white-space:nowrap; overflow:hidden; flex:0 0 auto; }
+  #suggest .rest { color:#a6adc8; overflow:hidden; text-overflow:ellipsis; }
+  #suggest .hint { margin-left:auto; color:#6a5cff; font-family:sans-serif; font-size:12px; flex:0 0 auto; }
+
+  /* Commands & sync screen */
+  .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px; margin:0 14px 12px; }
+  .card h4 { margin:0 0 10px; font-size:14px; color:#c9d1e6; }
+  .field { margin-bottom:9px; }
+  .field label { display:block; font-size:11px; color:#9aa3bd; margin-bottom:4px; }
+  .field input, .field select { width:100%; background:#14141f; border:1px solid var(--border); border-radius:8px; color:#e6e9f5; padding:9px 10px; font-size:13px; outline:none; }
+  .field input:focus { border-color:var(--accent); }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .status { font-size:12px; color:var(--muted); margin-top:6px; white-space:pre-wrap; word-break:break-all; }
+  .cmdrow { display:flex; align-items:center; gap:10px; background:var(--card); border:1px solid var(--border); border-radius:12px; padding:11px 12px; margin-bottom:9px; }
+  .cmdrow .ci { flex:1; min-width:0; }
+  .cmdrow .cn { font-size:14px; font-weight:600; color:#e6e9f5; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cmdrow .cc { font-size:12px; color:#8b93a7; font-family:monospace; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .cmdrow .ops { display:flex; gap:6px; }
+
+  /* overlay picker */
+  #picker { position:fixed; inset:0; background:rgba(0,0,0,.5); z-index:60; display:flex; align-items:flex-end; }
+  .sheet { width:100%; max-height:70%; background:#20202e; border-radius:18px 18px 0 0; overflow-y:auto; padding:8px 0 calc(8px + env(safe-area-inset-bottom)); }
+  .sheet .sh { padding:10px 16px; font-size:14px; color:#9aa3bd; border-bottom:1px solid var(--border); }
+  .pick { padding:14px 16px; border-bottom:1px solid var(--border); }
+  .pick:active { background:#2a2a3c; }
+  .pick .pn { font-size:14px; color:#e6e9f5; }
+  .pick .pc { font-size:12px; color:#8b93a7; font-family:monospace; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  #errbox { position:fixed; inset:0; background:#1e1e2e; color:#ff9a9a; font:12px monospace; padding:12px; white-space:pre-wrap; display:none; z-index:9999; overflow:auto; }
+  .ico2.ed { transform: scaleX(-1); }
+  .group-hd { margin:14px 16px 6px; font-size:12px; font-weight:600; color:#9aa3bd; letter-spacing:.3px; }
+  .about-hero { text-align:center; padding:22px 14px 10px; }
+  .about-logo { width:96px;height:96px;margin:0 auto 12px;border-radius:24px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(160deg,#4A74FF 0%,#6E48EE 55%,#3E1A82 100%);color:#fff;font-weight:800;font-size:30px;letter-spacing:.5px;
+    box-shadow:0 10px 30px rgba(90,80,220,.35); }
+  .about-name { font-size:18px; font-weight:700; color:#e6e9f5; }
+  .about-ver { font-size:12px; color:#8b93a7; margin-top:4px; }
+  .about-p { font-size:13.5px; color:#b7c0d6; line-height:1.75; }
+  .about-foot { text-align:center; color:#5b6478; font-size:12px; margin:18px 0 30px; }
+  #splash { position:fixed; inset:0; z-index:100000; display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(1000px 500px at 50% -10%, #2b2a55 0%, #1a1830 55%, #12101c 100%); transition: opacity .5s ease; }
+  #splash .sp-word { color:#fff; font-weight:800; font-size:64px; letter-spacing:1px;
+    text-shadow:0 0 32px rgba(122,124,255,.55), 0 6px 22px rgba(0,0,0,.35); font-family:-apple-system,"Segoe UI",Roboto,"PingFang SC",sans-serif; }
+  #sfAction { position:fixed; inset:0; z-index:80; background:rgba(0,0,0,.5); display:flex; align-items:flex-end; }
+  #kbbar { display:none; }
+  #osk { flex:0 0 auto; background:#14141f; border-top:1px solid #2f2f45; padding:4px 3px calc(4px + env(safe-area-inset-bottom)); user-select:none; -webkit-user-select:none; }
+  .osk-row { display:flex; gap:4px; justify-content:center; margin:3px 0; }
+  .osk-key { flex:1 1 0; min-width:0; height:46px; background:#2a2a3c; color:#e6e9f5; border:0; border-radius:8px; font-size:16px; font-family:inherit; }
+  .osk-key:active { background:#4a4a66; }
+  .osk-key.special { background:#22222f; color:#b9c0d6; font-size:12px; flex:0 0 auto; padding:0 6px; }
+  .osk-key.toggle.on { background:#5b48d6; color:#fff; }
+  #sfAction .sheet { width:100%; background:#20202e; border-radius:18px 18px 0 0; padding:8px 0 calc(8px + env(safe-area-inset-bottom)); }
+  #sfAction .act { padding:15px 18px; color:#e6e9f5; font-size:15px; border-bottom:1px solid #2f2f45; }
+  #sfAction .act.danger { color:#ff8a8a; }
+  #sfAction .act:active { background:#2a2a3c; }
+  #sfEditor { position:fixed; inset:0; z-index:90; background:#12121b; display:flex; flex-direction:column; }
+  #sfEditor .eh { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#181825; border-bottom:1px solid #2f2f45; flex:0 0 auto; }
+  #sfEditor .eh .t { flex:1; color:#cdd6f4; font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #sfEditor .eh .btn { padding:7px 14px; }
+  #sfEditor .ebody { flex:1 1 auto; display:flex; overflow:hidden; background:#12121b; }
+  #sfEditGutter { flex:0 0 auto; min-width:46px; padding:12px 8px 12px 10px; text-align:right; color:#565b70; font-family:monospace; font-size:13px; line-height:18px; background:#0e0e16; overflow:hidden; white-space:pre; user-select:none; -webkit-user-select:none; }
+  #sfEditor textarea { flex:1 1 auto; margin:0; border:0; background:#12121b; color:#e6e9f5; font-family:monospace; font-size:13px; line-height:18px; padding:12px; resize:none; outline:none; white-space:pre; overflow:auto; }
+</style>
+</head>
+<body>
+  <div id="splash"><div class="sp-word">tabby</div></div>
+  <!-- Home -->
+  <div id="home" class="screen">
+    <div class="hbar">
+      <div class="brand" id="openSettings">Tabby</div>
+      <div class="spacer"></div>
+      <button class="btn" id="addHost">＋ 新建主机</button>
+    </div>
+    <div class="list" id="hostList"></div>
+    <div class="footerbar">
+      <button class="btn-ghost" id="localBtn">打开本地终端</button>
+    </div>
+  </div>
+
+  <!-- Settings -->
+  <div id="settings" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="settingsBack">‹</button>
+      <div class="brand" style="font-size:18px">设置</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="list">
+      <div class="settings-item" id="goCmds"><span>⌘</span><div><div class="si-t">Quick Commands</div><div class="si-s">快捷命令 / 片段</div></div></div>
+      <div class="settings-item" id="goSync"><span>☁</span><div><div class="si-t">同步配置 (Sync Config)</div><div class="si-s">GitHub Gist，与桌面 Tabby 共用</div></div></div>
+      <div class="settings-item" id="goAppearance"><span>Aa</span><div><div class="si-t">外观与字体</div><div class="si-s">字号 / 字体 / 行高</div></div></div>
+      <div class="settings-item" id="goStorage"><span>🗂</span><div><div class="si-t">存储访问（/sdcard）</div><div class="si-s">允许本地终端访问手机文件</div></div></div>
+      <div class="settings-item" id="goAbout"><span>i</span><div><div class="si-t">关于</div><div class="si-s">Tabby for Android</div></div></div>
+    </div>
+  </div>
+
+  <!-- About -->
+  <div id="about" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="aboutBack">‹</button>
+      <div class="brand" style="font-size:18px">关于</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="list">
+      <div class="about-hero">
+        <div class="about-logo">tabby</div>
+        <div class="about-name">Tabby for Android</div>
+        <div class="about-ver">v1.0.0</div>
+      </div>
+      <div class="card"><h4>简介</h4>
+        <div class="about-p">原生 SSH / SFTP / Telnet 终端：多标签、密码与私钥登录、命令自动补全、SFTP 文件管理；并与桌面版 Tabby 通过同一份 GitHub Gist 配置互通（Quick Commands、SSH 主机与分组）。</div>
+      </div>
+      <div class="card"><h4>技术</h4>
+        <div class="about-p">WebView + xterm.js 终端渲染 · JSch(mwiede) SSH/SFTP · 与桌面 Tabby 同源的 Quick Commands(config.qc) 与主机(config.profiles / groups)。</div>
+      </div>
+      <div class="card"><h4>致谢</h4>
+        <div class="about-p">Tabby (Eugeny) · xterm.js · JSch · js-yaml</div>
+      </div>
+      <div class="about-foot">© 2026 · 本地构建版本</div>
+    </div>
+  </div>
+
+  <!-- Quick Commands -->
+  <div id="cmds" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="cmdsBack">‹</button>
+      <div class="brand" style="font-size:18px">Quick Commands</div>
+      <div class="spacer"></div>
+      <button class="btn" id="addCmd">＋ 添加</button>
+    </div>
+    <div class="list"><div id="cmdList"></div></div>
+  </div>
+
+  <!-- Sync Config -->
+  <div id="sync" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="syncBack">‹</button>
+      <div class="brand" style="font-size:18px">同步配置</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="list">
+      <div class="card">
+        <h4>GitHub Gist（与桌面 Tabby 共用）</h4>
+        <div class="field"><label>Token (ghp_…)</label><input id="s_token" autocapitalize="off" autocomplete="off" placeholder="ghp_xxx"/></div>
+        <div class="field"><label>Gist ID</label><input id="s_gist" autocapitalize="off" autocomplete="off" placeholder="d6aa5ad3…"/></div>
+        <div class="field"><label>文件名（留空自动）</label><input id="s_file" autocapitalize="off" placeholder="config.yaml"/></div>
+        <div class="row"><button class="btn-ghost" id="dlBtn">⬇ 下载配置</button><button class="btn-ghost" id="ulBtn">⬆ 上传配置</button></div>
+        <div class="status" id="syncStatus"></div>
+      </div>
+      <div class="status" style="padding:0 16px;color:#7f849c">下载会导入 Quick Commands 与 SSH 主机；上传把手机端命令写回同一 Gist。</div>
+    </div>
+  </div>
+
+  <!-- Appearance -->
+  <div id="appearance" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="appBack">‹</button>
+      <div class="brand" style="font-size:18px">外观与字体</div>
+      <div class="spacer"></div>
+    </div>
+    <div class="list">
+      <div class="card"><h4>字号</h4>
+        <div class="row" style="align-items:center"><button class="btn-ghost" id="fontMinus">A−</button><div id="fontSizeLabel" style="flex:0 0 auto;min-width:56px;text-align:center;color:#cdd6f4;font-size:16px">13</div><button class="btn-ghost" id="fontPlus">A＋</button></div>
+      </div>
+      <div class="card"><h4>字体</h4>
+        <select id="fontFamily" style="width:100%;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px;font-size:14px;">
+          <option value='"DejaVu Sans Mono", ui-monospace, Menlo, Consolas, monospace'>DejaVu Sans Mono（默认）</option>
+          <option value='"JetBrains Mono", ui-monospace, monospace'>JetBrains Mono</option>
+          <option value='"Courier New", monospace'>Courier New</option>
+          <option value='monospace'>系统等宽 monospace</option>
+        </select>
+      </div>
+      <div class="card"><h4>行高</h4>
+        <div class="row" style="align-items:center"><button class="btn-ghost" id="lhMinus">−</button><div id="lineHeightLabel" style="flex:0 0 auto;min-width:56px;text-align:center;color:#cdd6f4;font-size:16px">1.0</div><button class="btn-ghost" id="lhPlus">＋</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SFTP -->
+  <div id="sftp" class="screen hidden">
+    <div class="hbar">
+      <button class="iconbtn" id="sftpBack">‹</button>
+      <div class="brand" id="sftpTitle" style="font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">SFTP</div>
+      <div class="spacer"></div>
+      <button class="btn" id="sftpUpload">⬆ 上传</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:6px;padding:0 10px 6px;">
+      <button class="ico2" id="sftpUp" title="上一级">↑</button>
+      <button class="ico2" id="sftpMkdir" title="新建目录">＋</button>
+      <button class="ico2" id="sftpNewFile" title="新建文件">📄</button>
+      <button class="ico2" id="sftpRefresh" title="刷新">⟳</button>
+      <div id="sftpPath" style="flex:1;font-size:12px;color:#9aa3bd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>
+    </div>
+    <div class="list" id="sftpList"></div>
+  </div>
+
+  <!-- Session -->
+  <div id="session" class="screen hidden">
+    <div class="tabsbar">
+      <button class="iconbtn" id="backBtn">‹</button>
+      <div id="tabs"></div>
+      <button class="iconbtn" id="oskToggle" title="键盘">⌨</button>
+      <button class="iconbtn" id="newFromSession">＋</button>
+    </div>
+    <div id="terminals"></div>
+    <div id="suggest" class="hidden"></div>
+    <div id="osk"></div>
+    <div id="kbbar">      <button id="cmdBtn" class="cmd">命令</button>
+      <button data-seq="esc">Esc</button>
+      <button data-seq="tab">Tab</button>
+      <button data-seq="left">←</button>
+      <button data-seq="up">↑</button>
+      <button data-seq="down">↓</button>
+      <button data-seq="right">→</button>
+      <button data-seq="ctrl-c">C-c</button>
+      <button data-seq="ctrl-d">C-d</button>
+      <button data-seq="ctrl-l">C-l</button>
+      <button data-send="|">|</button>
+      <button data-send="~">~</button>
+      <button data-send="/">/</button>
+      <button data-send="-">-</button>
+      <button id="copyBtn">复制</button>
+      <button id="pasteBtn" class="accent">粘贴</button>
+    </div>
+  </div>
+
+  <!-- picker overlay -->
+  <div id="picker" class="hidden">
+    <div class="sheet">
+      <div class="sh">选择命令（发送到当前会话）</div>
+      <div id="pickerList"></div>
+    </div>
+  </div>
+
+  <!-- Editor -->
+  <div id="editor" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;z-index:70;">
+    <div class="modalbox" style="width:100%;background:#20202e;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:92%;overflow-y:auto;">
+      <h3 style="margin:2px 0 14px;font-size:17px;" id="editorTitle">新建主机</h3>
+      <label style="display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">名称<input id="f_name" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;" placeholder="我的服务器"/></label>
+      <div style="display:flex;gap:10px;">
+        <label style="flex:1;display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">主机<input id="f_host" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;" placeholder="192.168.1.10" autocapitalize="off"/></label>
+        <label style="max-width:92px;display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">端口<input id="f_port" type="number" value="22" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;"/></label>
+      </div>
+      <label style="display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">用户名<input id="f_user" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;" placeholder="root" autocapitalize="off"/></label>
+      <label style="display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">认证方式
+        <select id="f_auth" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;">
+          <option value="password">密码</option><option value="key">私钥 (OpenSSH/PEM)</option>
+        </select>
+      </label>
+      <label id="pwWrap" style="display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">密码<input id="f_pass" type="password" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;"/></label>
+      <label id="keyWrap" class="hidden" style="display:block;font-size:12px;color:#9aa3bd;margin-bottom:10px;">私钥内容<textarea id="f_key" rows="4" style="display:block;width:100%;margin-top:6px;background:#14141f;border:1px solid #2f2f45;border-radius:9px;color:#e6e9f5;padding:10px 11px;font-size:14px;" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label>
+      <div style="display:flex;gap:10px;margin-top:6px;">
+        <button class="btn-ghost" id="editorCancel" style="flex:1;padding:12px;border-radius:10px;font-size:15px;font-weight:600;">取消</button>
+        <button class="btn" id="editorSave" style="flex:1;padding:12px;border-radius:10px;font-size:15px;font-weight:600;">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="errbox"></div>
+
+  <div id="sfAction" class="hidden"><div class="sheet" id="sfActionList"></div></div>
+  <div id="sfEditor" class="hidden">
+    <div class="eh"><button class="ico2" id="sfEditCancel">‹</button><div class="t" id="sfEditTitle">编辑</div><button class="btn" id="sfEditSave">保存</button></div>
+    <div class="ebody"><div id="sfEditGutter"></div><textarea id="sfEditArea" spellcheck="false" wrap="off"></textarea></div>
+  </div>
+
+  <script src="xterm.js"></script>
+  <script src="addon-fit.js"></script>
+  <script src="js-yaml.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
