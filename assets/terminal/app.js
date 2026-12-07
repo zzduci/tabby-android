@@ -379,23 +379,14 @@
       row.querySelector('.cp').textContent = '\ud83d\udccb';
       row.querySelector('.ed').textContent = '\u270f\ufe0f';
       row.querySelector('.del').textContent = '\ud83d\uddd1';
-      row.querySelector('.cp').addEventListener('click', function () { if (bridge && bridge.setClipboard) { bridge.setClipboard(c.command || ''); } });
+      row.querySelector('.cp').addEventListener('click', function () { if (bridge && bridge.setClipboard) { bridge.setClipboard(c.command || ''); } if (bridge && bridge.toast) { bridge.toast('\u5df2\u590d\u5236'); } });
       row.querySelector('.ed').addEventListener('click', function () { editCommand(i); });
-      row.querySelector('.del').addEventListener('click', function () { if (confirm('\u5220\u9664\u547d\u4ee4\u300c' + (c.name || '') + '\u300d?')) { commands.splice(i, 1); saveCommands(); renderCmds(); } });
+      row.querySelector('.del').addEventListener('click', function () { confirmDialog('\u5220\u9664\u547d\u4ee4\u300c' + (c.name || '') + '\u300d?', function () { commands.splice(i, 1); saveCommands(); renderCmds(); }); });
       list.appendChild(row);
     });
   }
-  function addCommand() {
-    var name = prompt('命令名称', ''); if (name === null) { return; }
-    var command = prompt('命令内容', ''); if (command === null) { return; }
-    commands.push({ name: name || command.slice(0, 24), command: command, appendCR: true, hidden: false }); saveCommands(); renderCmds();
-  }
-  function editCommand(i) {
-    var c = commands[i];
-    var name = prompt('命令名称', c.name || ''); if (name === null) { return; }
-    var command = prompt('命令内容', c.command || ''); if (command === null) { return; }
-    commands[i] = { name: name, command: command, appendCR: c.appendCR !== false, hidden: !!c.hidden, group: c.group || '' }; saveCommands(); renderCmds();
-  }
+  function addCommand() { openCmdEditor(-1); }
+  function editCommand(i) { openCmdEditor(i); }
   $('addCmd').addEventListener('click', addCommand);
   $('cmdBtn').addEventListener('click', function () { if (!activeId) { alert('请先打开一个会话'); return; } openPicker(); });
 
@@ -832,4 +823,37 @@
 
   try { var _ps = $('pickSearch'); if (_ps) { _ps.addEventListener('input', function () { renderPicker(this.value); }); } } catch (e) {}
   try { var _cs = $('cmdSearch'); if (_cs) { _cs.addEventListener('input', function () { renderCmds(); }); } } catch (e) {}
+
+  var cmdDlgIndex = -1;
+  function toast(msg) { try { if (bridge && bridge.toast) { bridge.toast(msg); } } catch (e) {} }
+  function openCmdEditor(i) {
+    cmdDlgIndex = (typeof i === 'number') ? i : -1;
+    var c = cmdDlgIndex >= 0 ? commands[cmdDlgIndex] : { name: '', command: '' };
+    $('cmdDlgTitle').textContent = cmdDlgIndex >= 0 ? '\u7f16\u8f91\u547d\u4ee4' : '\u65b0\u589e\u547d\u4ee4';
+    $('cmdDlgName').value = c.name || '';
+    $('cmdDlgText').value = c.command || '';
+    $('cmdDlg').classList.remove('hidden');
+    setTimeout(function () { try { $('cmdDlgName').focus(); } catch (e) {} }, 50);
+  }
+  function closeCmdDlg() { $('cmdDlg').classList.add('hidden'); }
+  function saveCmdDlg() {
+    var name = $('cmdDlgName').value.trim();
+    var text = $('cmdDlgText').value;
+    if (!text.trim()) { toast('\u547d\u4ee4\u5185\u5bb9\u4e0d\u80fd\u4e3a\u7a7a'); return; }
+    if (cmdDlgIndex >= 0) { var c = commands[cmdDlgIndex]; commands[cmdDlgIndex] = { name: name || text.slice(0, 24), command: text, appendCR: c.appendCR !== false, hidden: !!c.hidden, group: c.group || '' }; }
+    else { commands.push({ name: name || text.slice(0, 24), command: text, appendCR: true, hidden: false }); }
+    saveCommands(); renderCmds(); closeCmdDlg();
+  }
+  var _confirmCb = null;
+  function confirmDialog(msg, cb) { $('confirmMsg').textContent = msg; _confirmCb = cb; $('confirmBox').classList.remove('hidden'); }
+  (function wireCmdDlg() {
+    try {
+      $('cmdDlgCancel').addEventListener('click', closeCmdDlg);
+      $('cmdDlgSave').addEventListener('click', saveCmdDlg);
+      $('cmdDlg').addEventListener('click', function (e) { if (e.target === $('cmdDlg')) { closeCmdDlg(); } });
+      $('confirmNo').addEventListener('click', function () { $('confirmBox').classList.add('hidden'); _confirmCb = null; });
+      $('confirmYes').addEventListener('click', function () { $('confirmBox').classList.add('hidden'); var cb = _confirmCb; _confirmCb = null; if (cb) { cb(); } });
+    } catch (e) {}
+  })();
+
 })();

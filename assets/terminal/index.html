@@ -163,7 +163,7 @@
       <div class="about-hero">
         <div class="about-logo">tabby</div>
         <div class="about-name">Tabby for Android</div>
-        <div class="about-ver">v1.0.3</div>
+        <div class="about-ver">v1.0.4</div>
       </div>
       <div class="card"><h4>简介</h4>
         <div class="about-p">原生 SSH / SFTP / Telnet 终端：多标签、密码与私钥登录、命令自动补全、SFTP 文件管理；并与桌面版 Tabby 通过同一份 GitHub Gist 配置互通（Quick Commands、SSH 主机与分组）。</div>
@@ -318,6 +318,28 @@
   </div>
 
   <div id="errbox"></div>
+
+  <div id="cmdDlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:95;">
+    <div style="width:88%;max-width:520px;background:#20202e;border-radius:16px;padding:16px;">
+      <div id="cmdDlgTitle" style="font-size:15px;font-weight:600;color:#e6e9f5;margin-bottom:10px;">命令</div>
+      <input id="cmdDlgName" placeholder="命令名称" autocomplete="off" autocapitalize="off" style="display:block;width:100%;box-sizing:border-box;margin-bottom:10px;background:#14141f;border:1px solid #2f2f45;border-radius:10px;color:#e6e9f5;padding:10px 12px;font-size:14px;"/>
+      <textarea id="cmdDlgText" rows="3" placeholder="命令内容" spellcheck="false" style="display:block;width:100%;box-sizing:border-box;background:#14141f;border:1px solid #2f2f45;border-radius:10px;color:#e6e9f5;padding:10px 12px;font-size:14px;font-family:monospace;"></textarea>
+      <div style="display:flex;gap:10px;margin-top:12px;justify-content:flex-end;">
+        <button class="btn-ghost" id="cmdDlgCancel" style="padding:10px 16px;border-radius:10px;">取消</button>
+        <button class="btn" id="cmdDlgSave" style="padding:10px 18px;border-radius:10px;">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmBox" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:96;">
+    <div style="width:82%;max-width:460px;background:#20202e;border-radius:16px;padding:18px;">
+      <div id="confirmMsg" style="color:#e6e9f5;font-size:14px;line-height:1.6;"></div>
+      <div style="display:flex;gap:10px;margin-top:16px;justify-content:flex-end;">
+        <button class="btn-ghost" id="confirmNo" style="padding:10px 16px;border-radius:10px;">取消</button>
+        <button class="btn" id="confirmYes" style="padding:10px 18px;border-radius:10px;background:#ff5b5b;">确定</button>
+      </div>
+    </div>
+  </div>
 
   <div id="sfAction" class="hidden"><div class="sheet" id="sfActionList"></div></div>
   <div id="sfEditor" class="hidden">

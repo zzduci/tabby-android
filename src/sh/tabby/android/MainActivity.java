@@ -697,6 +697,13 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void toast(final String msg) {
+            runOnUiThread(() -> {
+                try { android.widget.Toast.makeText(MainActivity.this, msg == null ? "" : msg, android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable t) { }
+            });
+        }
+
+        @JavascriptInterface
         public String getClipboard() {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
