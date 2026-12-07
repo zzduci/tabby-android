@@ -365,15 +365,23 @@
   function saveCommands() { try { localStorage.setItem(QC_KEY, JSON.stringify(commands)); } catch (e) {} }
   function renderCmds() {
     var list = $('cmdList'); list.innerHTML = '';
-    if (!commands.length) { list.innerHTML = '<div class="empty">还没有命令<br/>点「＋ 添加」或从 Gist「下载配置」</div>'; return; }
-    commands.forEach(function (c, i) {
+    var q = ($('cmdSearch') ? ($('cmdSearch').value || '') : '').toLowerCase();
+    if (!commands.length) { var e0 = document.createElement('div'); e0.className = 'empty'; e0.textContent = '\u8fd8\u6ca1\u6709\u547d\u4ee4\uff0c\u70b9\u300c\uff0b \u6dfb\u52a0\u300d\u6216\u4ece Gist\u300c\u4e0b\u8f7d\u914d\u7f6e\u300d'; list.appendChild(e0); return; }
+    var items = [];
+    commands.forEach(function (c, i) { if (!q || (((c.name || '') + ' ' + (c.command || '')).toLowerCase().indexOf(q) >= 0)) { items.push({ c: c, i: i }); } });
+    if (!items.length) { var e1 = document.createElement('div'); e1.className = 'empty'; e1.textContent = '\u65e0\u5339\u914d\u547d\u4ee4'; list.appendChild(e1); return; }
+    items.forEach(function (it) {
+      var c = it.c, i = it.i;
       var row = document.createElement('div'); row.className = 'cmdrow';
-      row.innerHTML = '<div class="ci"><div class="cn"></div><div class="cc"></div></div><div class="ops"><button class="ico2 cp">⧉</button><button class="ico2 ed">✏️</button><button class="ico2 del">🗑</button></div>';
-      row.querySelector('.cn').textContent = c.name || '(未命名)';
+      row.innerHTML = '<div class="ci"><div class="cn"></div><div class="cc"></div></div><div class="ops"><button class="ico2 cp"></button><button class="ico2 ed"></button><button class="ico2 del"></button></div>';
+      row.querySelector('.cn').textContent = c.name || '(\u672a\u547d\u540d)';
       row.querySelector('.cc').textContent = c.command || '';
+      row.querySelector('.cp').textContent = '\ud83d\udccb';
+      row.querySelector('.ed').textContent = '\u270f\ufe0f';
+      row.querySelector('.del').textContent = '\ud83d\uddd1';
       row.querySelector('.cp').addEventListener('click', function () { if (bridge && bridge.setClipboard) { bridge.setClipboard(c.command || ''); } });
       row.querySelector('.ed').addEventListener('click', function () { editCommand(i); });
-      row.querySelector('.del').addEventListener('click', function () { if (confirm('删除命令「' + (c.name || '') + '」?')) { commands.splice(i, 1); saveCommands(); renderCmds(); } });
+      row.querySelector('.del').addEventListener('click', function () { if (confirm('\u5220\u9664\u547d\u4ee4\u300c' + (c.name || '') + '\u300d?')) { commands.splice(i, 1); saveCommands(); renderCmds(); } });
       list.appendChild(row);
     });
   }
@@ -392,18 +400,25 @@
   $('cmdBtn').addEventListener('click', function () { if (!activeId) { alert('请先打开一个会话'); return; } openPicker(); });
 
   function openPicker() {
+    var inp = $('pickSearch'); if (inp) { inp.value = ''; }
+    renderPicker('');
+    pickerEl.classList.remove('hidden');
+    if (inp) { setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60); }
+  }
+  function renderPicker(q) {
     var list = $('pickerList'); list.innerHTML = '';
+    q = (q || '').toLowerCase();
     var visible = commands.filter(function (c) { return !c.hidden; });
-    if (!visible.length) { list.innerHTML = '<div class="pick"><div class="pn">暂无命令，请先到「命令库 / 同步」添加或同步</div></div>'; }
+    if (q) { visible = visible.filter(function (c) { return (((c.name || '') + ' ' + (c.command || '')).toLowerCase().indexOf(q) >= 0); }); }
+    if (!visible.length) { var e = document.createElement('div'); e.className = 'pick'; var pn = document.createElement('div'); pn.className = 'pn'; pn.textContent = q ? '\u65e0\u5339\u914d\u547d\u4ee4' : '\u6682\u65e0\u547d\u4ee4\uff0c\u8bf7\u5148\u5230\u300c\u547d\u4ee4\u5e93 / \u540c\u6b65\u300d\u6dfb\u52a0\u6216\u540c\u6b65'; e.appendChild(pn); list.appendChild(e); return; }
     visible.forEach(function (c) {
       var d = document.createElement('div'); d.className = 'pick';
       d.innerHTML = '<div class="pn"></div><div class="pc"></div>';
-      d.querySelector('.pn').textContent = (c.group ? '[' + c.group + '] ' : '') + (c.name || '(未命名)');
+      d.querySelector('.pn').textContent = (c.group ? '[' + c.group + '] ' : '') + (c.name || '(\u672a\u547d\u540d)');
       d.querySelector('.pc').textContent = c.command || '';
       d.addEventListener('click', function () { pickerEl.classList.add('hidden'); sendActive((c.command || '') + (c.appendCR === false ? '' : '\r')); });
       list.appendChild(d);
     });
-    pickerEl.classList.remove('hidden');
   }
   pickerEl.addEventListener('click', function (e) { if (e.target === pickerEl) { pickerEl.classList.add('hidden'); } });
 
@@ -438,11 +453,12 @@
     return out;
   }
   function pickFile(files) {
-    if (gh.file && files[gh.file]) { return gh.file; }
     var names = Object.keys(files);
     var y = names.filter(function (n) { return /\.ya?ml$/i.test(n); });
-    var cfg = names.filter(function (n) { return /config|tabby/i.test(n) && /\.(ya?ml|json|txt)$/i.test(n); });
-    return (cfg[0]) || (y[0]) || names[0];
+    if (y.length) { return y[0]; }
+    if (gh.file && files[gh.file]) { return gh.file; }
+    var cfg = names.filter(function (n) { return /config|tabby/i.test(n) && /\.(json|txt)$/i.test(n); });
+    return (cfg[0]) || names[0];
   }
 
   function doDownload() {
@@ -813,4 +829,7 @@
 
 
   setTimeout(loadSysCommands, 700);
+
+  try { var _ps = $('pickSearch'); if (_ps) { _ps.addEventListener('input', function () { renderPicker(this.value); }); } } catch (e) {}
+  try { var _cs = $('cmdSearch'); if (_cs) { _cs.addEventListener('input', function () { renderCmds(); }); } } catch (e) {}
 })();
