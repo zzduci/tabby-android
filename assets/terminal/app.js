@@ -42,11 +42,16 @@
       hostListEl.appendChild(card);
     });
   }
+  function populateGroupList() {
+    var dl = $('groupList'); if (!dl) { return; } dl.innerHTML = ''; var seen = {};
+    for (var i = 0; i < hosts.length; i++) { var g = (hosts[i].group || '').trim(); if (g && !seen[g]) { seen[g] = 1; var o = document.createElement('option'); o.value = g; dl.appendChild(o); } }
+  }
   function openEditor(idx) {
     editIndex = (typeof idx === 'number') ? idx : -1;
     var h = editIndex >= 0 ? hosts[editIndex] : { name: '', host: '', port: 22, user: 'root', auth: 'password', secret: '' };
     $('editorTitle').textContent = editIndex >= 0 ? '编辑主机' : '新建主机';
     $('f_name').value = h.name || ''; $('f_host').value = h.host || ''; $('f_port').value = h.port || 22; $('f_user').value = h.user || 'root';
+    $('f_group').value = h.group || ''; populateGroupList();
     $('f_auth').value = h.auth || 'password';
     $('f_pass').value = (h.auth === 'key') ? '' : (h.secret || '');
     $('f_key').value = (h.auth === 'key') ? (h.secret || '') : '';
@@ -58,7 +63,7 @@
   function saveEditor() {
     var host = $('f_host').value.trim(); if (!host) { alert('请填写主机'); return; }
     var auth = $('f_auth').value;
-    var rec = { name: $('f_name').value.trim(), host: host, port: parseInt($('f_port').value, 10) || 22, user: $('f_user').value.trim() || 'root', auth: auth, secret: auth === 'key' ? $('f_key').value : $('f_pass').value };
+    var rec = { name: $('f_name').value.trim(), host: host, port: parseInt($('f_port').value, 10) || 22, user: $('f_user').value.trim() || 'root', auth: auth, secret: auth === 'key' ? $('f_key').value : $('f_pass').value, group: $('f_group').value.trim() };
     if (editIndex >= 0) { hosts[editIndex] = rec; } else { hosts.push(rec); }
     saveHosts(); renderHosts(); closeEditor();
   }
