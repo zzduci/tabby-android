@@ -136,6 +136,21 @@
     var wrap = document.createElement('div'); wrap.className = 'termwrap'; termsEl.appendChild(wrap);
     var term = new TerminalCtor({ fontFamily: fontSettings.family, fontSize: fontSettings.size, lineHeight: fontSettings.lineHeight, cursorBlink: true, allowTransparency: true, theme: theme(), scrollback: 5000 });
     var fit = new FitCtor(); term.loadAddon(fit); term.open(wrap); try { fit.fit(); } catch (e) {}
+    (function () {
+      var _ty = null, _tx = null;
+      wrap.addEventListener('touchstart', function (e) { if (e.touches.length === 1) { _ty = e.touches[0].clientY; _tx = e.touches[0].clientX; } }, { passive: true });
+      wrap.addEventListener('touchmove', function (e) {
+        if (_ty === null || e.touches.length !== 1) { return; }
+        var dy = e.touches[0].clientY - _ty, dx = e.touches[0].clientX - _tx;
+        if (Math.abs(dy) > 8 && Math.abs(dy) > Math.abs(dx)) {
+          var lh = (fontSettings.size * fontSettings.lineHeight) || 18;
+          var lines = Math.round(dy / lh);
+          if (lines !== 0) { try { term.scrollLines(-lines); } catch (er) {} _ty = e.touches[0].clientY; }
+        }
+      }, { passive: true });
+      wrap.addEventListener('touchend', function () { _ty = null; });
+      wrap.addEventListener('wheel', function (e) { try { term.scrollLines(e.deltaY > 0 ? 3 : -3); } catch (er) {} }, { passive: true });
+    })();
     sessions[id] = { term: term, fit: fit, wrap: wrap, tabEl: tabEl, line: '', history: [], serverHistory: [], suggest: '', kind: kind, host: host, payload: '', dead: false, localExec: false, localPty: kind === 'local', cwd: '' };
     order.push(id); setActive(id);
     window.__tabbySessionData[id] = function (b64) { try { term.write(b64ToU8(b64)); } catch (e) { term.write(b64); } };
@@ -855,5 +870,6 @@
       $('confirmYes').addEventListener('click', function () { $('confirmBox').classList.add('hidden'); var cb = _confirmCb; _confirmCb = null; if (cb) { cb(); } });
     } catch (e) {}
   })();
+
 
 })();
