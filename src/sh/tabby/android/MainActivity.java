@@ -99,6 +99,8 @@ public class MainActivity extends Activity {
         ChannelSftp sftp;
     }
 
+    private int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -438,16 +440,57 @@ public class MainActivity extends Activity {
         final CountDownLatch latch = new CountDownLatch(1);
         final String[] out = new String[]{null};
         runOnUiThread(() -> {
-            final EditText pw = new EditText(this);
+            final android.app.Dialog dlg = new android.app.Dialog(MainActivity.this);
+            android.widget.LinearLayout ll = new android.widget.LinearLayout(MainActivity.this);
+            ll.setOrientation(android.widget.LinearLayout.VERTICAL);
+            ll.setPadding(dp(20), dp(18), dp(20), dp(14));
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setColor(0xFF20202E); bg.setCornerRadius(dp(20)); ll.setBackground(bg);
+
+            android.widget.TextView tv = new android.widget.TextView(MainActivity.this);
+            tv.setText(title == null ? "" : title);
+            tv.setTextColor(0xFFE6E9F5); tv.setTextSize(15); tv.setPadding(0, 0, 0, dp(12));
+            ll.addView(tv);
+
+            final EditText pw = new EditText(MainActivity.this);
             pw.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-            pw.setHint("password");
-            new AlertDialog.Builder(this)
-                    .setTitle(title)
-                    .setView(pw)
-                    .setPositiveButton("连接", (d, w) -> { out[0] = pw.getText().toString(); latch.countDown(); })
-                    .setNegativeButton("取消", (d, w) -> { out[0] = null; latch.countDown(); })
-                    .setOnCancelListener(d -> { out[0] = null; latch.countDown(); })
-                    .show();
+            pw.setHint("\u5bc6\u7801"); pw.setTextColor(0xFFE6E9F5); pw.setHintTextColor(0xFF6B7186); pw.setTextSize(16);
+            android.graphics.drawable.GradientDrawable eb = new android.graphics.drawable.GradientDrawable();
+            eb.setColor(0xFF2A2A3C); eb.setCornerRadius(dp(14)); eb.setStroke(dp(1), 0xFF3A3A52);
+            pw.setBackground(eb); pw.setPadding(dp(14), dp(12), dp(14), dp(12));
+            android.widget.LinearLayout.LayoutParams elp = new android.widget.LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            elp.bottomMargin = dp(16);
+            ll.addView(pw, elp);
+
+            android.widget.LinearLayout row = new android.widget.LinearLayout(MainActivity.this);
+            row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.END);
+            android.widget.Button cancel = new android.widget.Button(MainActivity.this);
+            cancel.setText("\u53d6\u6d88"); cancel.setAllCaps(false); cancel.setTextColor(0xFFB9C0D6);
+            cancel.setBackgroundColor(0x00000000); cancel.setPadding(dp(14), dp(8), dp(14), dp(8));
+            android.widget.Button ok = new android.widget.Button(MainActivity.this);
+            ok.setText("\u8fde\u63a5"); ok.setAllCaps(false); ok.setTextColor(0xFFFFFFFF);
+            android.graphics.drawable.GradientDrawable ob = new android.graphics.drawable.GradientDrawable();
+            ob.setColor(0xFF6A5CFF); ob.setCornerRadius(dp(12));
+            ok.setBackground(ob); ok.setPadding(dp(18), dp(8), dp(18), dp(8));
+            row.addView(cancel); row.addView(ok); ll.addView(row);
+
+            ok.setOnClickListener(v -> { out[0] = pw.getText().toString(); dlg.dismiss(); latch.countDown(); });
+            cancel.setOnClickListener(v -> { out[0] = null; dlg.dismiss(); latch.countDown(); });
+            dlg.setOnCancelListener(d -> { out[0] = null; latch.countDown(); });
+
+            dlg.setContentView(ll);
+            android.view.Window w = dlg.getWindow();
+            if (w != null) {
+                w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+                w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE);
+                WindowManager.LayoutParams lp = w.getAttributes();
+                lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.86);
+                w.setAttributes(lp);
+            }
+            pw.requestFocus();
+            dlg.show();
         });
         try { latch.await(180, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
         return out[0];
