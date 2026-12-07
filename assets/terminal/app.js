@@ -64,7 +64,7 @@
     var host = $('f_host').value.trim(); if (!host) { alert('请填写主机'); return; }
     var auth = $('f_auth').value;
     var rec = { name: $('f_name').value.trim(), host: host, port: parseInt($('f_port').value, 10) || 22, user: $('f_user').value.trim() || 'root', auth: auth, secret: auth === 'key' ? $('f_key').value : $('f_pass').value, group: $('f_group').value.trim() };
-    if (editIndex >= 0) { hosts[editIndex] = rec; } else { hosts.push(rec); }
+    if (editIndex >= 0) { rec.local = hosts[editIndex].local; rec.gh = hosts[editIndex].gh; hosts[editIndex] = rec; } else { rec.local = true; hosts.push(rec); }
     saveHosts(); renderHosts(); closeEditor();
   }
   $('addHost').addEventListener('click', function () { openEditor(-1); });
@@ -472,16 +472,15 @@
         var groupMap = {};
         if (Array.isArray(cfg.groups)) { cfg.groups.forEach(function (g) { if (g && g.id) { groupMap[g.id] = g.name; } }); }
         if (Array.isArray(cfg.profiles)) {
+          var localKeep = hosts.filter(function (h) { return h && h.local === true; });
+          var gistHosts = [];
           cfg.profiles.forEach(function (p) {
             if (!p || p.type !== 'ssh' || !p.options || !p.options.host) { return; }
             var gname = p.group ? (groupMap[p.group] || p.group) : '';
-            var rec = { name: p.name || p.options.host, host: p.options.host, port: p.options.port || 22, user: p.options.user || 'root', auth: 'password', secret: '', group: gname };
-            var key = rec.user + '@' + rec.host + ':' + rec.port;
-            var exist = null;
-            for (var hi = 0; hi < hosts.length; hi++) { if ((hosts[hi].user + '@' + hosts[hi].host + ':' + (hosts[hi].port || 22)) === key) { exist = hosts[hi]; break; } }
-            if (exist) { exist.group = gname; if (p.name && !exist.name) { exist.name = p.name; } }
-            else { hosts.push(rec); importedHosts++; }
+            gistHosts.push({ name: p.name || p.options.host, host: p.options.host, port: p.options.port || 22, user: p.options.user || 'root', auth: 'password', secret: '', group: gname, gh: true });
           });
+          hosts = localKeep.concat(gistHosts);
+          importedHosts = gistHosts.length;
           saveHosts(); renderHosts();
         }
         var msg = '已从 ' + fname + ' 同步 ' + commands.length + ' 条命令';
