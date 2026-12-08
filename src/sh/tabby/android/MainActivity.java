@@ -979,14 +979,46 @@ public class MainActivity extends Activity {
             });
         }
 
+        private void buildBusyboxBin() {
+            try {
+                File bb = new File(getApplicationInfo().nativeLibraryDir, "libbusybox.so");
+                if (!bb.exists()) { return; }
+                File bin = new File(getFilesDir(), "bbin");
+                File stamp = new File(bin, ".ok2");
+                if (stamp.exists()) { return; }
+                if (bin.exists()) { File[] olds = bin.listFiles(); if (olds != null) { for (File of : olds) { try { of.delete(); } catch (Exception e) { } } } }
+                bin.mkdirs();
+                Process p = new ProcessBuilder(bb.getAbsolutePath(), "--list").redirectErrorStream(true).start();
+                BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()));
+                java.util.HashSet<String> seen = new java.util.HashSet<>();
+                String bbp = bb.getAbsolutePath();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String name = line.trim();
+                    if (name.isEmpty() || name.contains("/") || name.equals("sh") || name.equals("ash") || name.equals("mksh") || name.equals("su") || name.equals("mount") || name.equals("umount") || name.equals("reboot")) { continue; }
+                    if (!seen.add(name)) { continue; }
+                    File f = new File(bin, name);
+                    try { java.nio.file.Files.createSymbolicLink(f.toPath(), bb.toPath()); }
+                    catch (Exception se) { try { FileOutputStream o = new FileOutputStream(f); o.write(("#!/system/bin/sh\nexec '" + bbp + "' " + name + " \"$@\"\n").getBytes("UTF-8")); o.close(); f.setExecutable(true, false); } catch (Exception e2) { } }
+                }
+                br.close();
+                File fbb = new File(bin, "busybox");
+                try { java.nio.file.Files.createSymbolicLink(fbb.toPath(), bb.toPath()); }
+                catch (Exception se) { try { FileOutputStream o = new FileOutputStream(fbb); o.write(("#!/system/bin/sh\nexec '" + bbp + "' \"$@\"\n").getBytes("UTF-8")); o.close(); fbb.setExecutable(true, false); } catch (Exception e2) { } }
+                stamp.createNewFile();
+            } catch (Exception e) { }
+        }
+
         @JavascriptInterface
         public void localPtyStart(final String id, final int cols, final int rows, String cbId) {
             new Thread(() -> {
                 try {
                     File rc = new File(getFilesDir(), "mkshrc");
+                    buildBusyboxBin();
                     try {
+                        String bbin = new File(getFilesDir(), "bbin").getAbsolutePath();
                         FileOutputStream ro = new FileOutputStream(rc);
-                        ro.write(("if [ -n \"$KSH_VERSION\" ]; then set -o emacs; bind '^I=complete' 2>/dev/null; fi\nPS1='$PWD $ '\n").getBytes("UTF-8"));
+                        ro.write(("export PATH='" + bbin + ":/system/bin:/system/xbin:/system/sbin:/sbin'\nif [ -n \"$KSH_VERSION\" ]; then set -o emacs 2>/dev/null; fi\nPS1='$PWD $ '\n").getBytes("UTF-8"));
                         ro.close();
                     } catch (Exception e) { }
                     String shellPath = "/system/bin/sh";
